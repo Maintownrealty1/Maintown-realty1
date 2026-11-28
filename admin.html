@@ -60,6 +60,38 @@
     padding: 10px 16px; border-radius: 10px; font-size: 13.5px;
   }
   .btn-secondary:hover { border-color: #8B5CF6; }
+
+  /* ---- Home cards + hamburger drawer ---- */
+  .hb-btn { display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; border-radius:10px; border:1px solid #34343A; background:#1C1C20; color:#E2E8F0; cursor:pointer; flex-shrink:0; }
+  .hb-btn:hover { border-color:#8B5CF6; }
+  .hb-btn svg { width:20px; height:20px; }
+  .home-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  @media (min-width:640px){ .home-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; } }
+  .home-card { text-align:left; background:#151518; border:1px solid #26262B; border-radius:16px; padding:16px; cursor:pointer; display:flex; flex-direction:column; gap:10px; min-height:132px; transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease; color:inherit; font:inherit; }
+  .home-card:hover { border-color:#8B5CF6; transform:translateY(-2px); box-shadow:0 8px 24px rgba(0,0,0,.25); }
+  .home-card:active { transform:scale(.98); }
+  .home-card .hc-ico { width:42px; height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center; background:rgba(139,92,246,.16); color:#C4B5FD; }
+  .home-card .hc-ico svg { width:22px; height:22px; }
+  .home-card .hc-t { font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:15px; color:#fff; line-height:1.2; }
+  .home-card .hc-d { font-size:12px; color:#94A3B8; line-height:1.4; }
+  html[data-theme="light"] .hb-btn { background:#fff; border-color:#CBD5E1; color:#0F172A; }
+  html[data-theme="light"] .home-card { background:#fff; border-color:#E2E8F0; }
+  html[data-theme="light"] .home-card:hover { box-shadow:0 8px 24px rgba(15,23,42,.10); }
+  html[data-theme="light"] .home-card .hc-ico { background:rgba(124,58,237,.10); color:#6D28D9; }
+  html[data-theme="light"] .home-card .hc-t { color:#0F172A; }
+  html[data-theme="light"] .home-card .hc-d { color:#475569; }
+  #navScrim { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:60; opacity:0; pointer-events:none; transition:opacity .2s ease; }
+  #navScrim.open { opacity:1; pointer-events:auto; }
+  #navDrawer { position:fixed; top:0; left:0; height:100%; width:300px; max-width:86vw; z-index:61; background:#151518; border-right:1px solid #26262B; transform:translateX(-100%); transition:transform .22s ease; display:flex; flex-direction:column; }
+  #navDrawer.open { transform:none; }
+  .nav-item { display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:10px 12px; border-radius:10px; font-size:14px; color:#CBD5E1; background:transparent; border:0; cursor:pointer; }
+  .nav-item:hover { background:#26262B; }
+  .nav-item.active { background:rgba(139,92,246,.18); color:#fff; }
+  .nav-item svg { width:18px; height:18px; flex-shrink:0; }
+  html[data-theme="light"] #navDrawer { background:#fff; border-color:#E2E8F0; }
+  html[data-theme="light"] .nav-item { color:#334155; }
+  html[data-theme="light"] .nav-item:hover { background:#F1F5F9; }
+  html[data-theme="light"] .nav-item.active { background:rgba(124,58,237,.12); color:#4C1D95; }
   .chip {
     display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500;
     background: #26262B; border: 1px solid #34343A; color: #C4B5FD; padding: 6px 10px; border-radius: 999px;
@@ -164,23 +196,45 @@
 
 <!-- ================= ADMIN PANEL (hidden until logged in) ================= -->
 <div id="adminScreen" class="hidden min-h-screen">
-  <header class="border-b border-slate-800 bg-slate-950/60">
-    <div class="max-w-4xl mx-auto px-6 py-5 flex items-center justify-between">
-      <div>
-        <h1 class="font-display font-bold text-lg text-white">MainTown Admin</h1>
-        <p class="text-xs text-slate-500" id="loggedInAs"></p>
+  <header class="border-b border-slate-800 bg-slate-950/60 sticky top-0 z-40 backdrop-blur">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
+      <button type="button" id="navOpen" class="hb-btn" aria-label="Open menu" title="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <div class="min-w-0 flex-1">
+        <h1 class="font-display font-bold text-base text-white leading-tight truncate" id="screenTitle">MainTown Admin</h1>
+        <p class="text-xs text-slate-500 truncate" id="screenSub"></p>
       </div>
-      <div class="flex items-center gap-2">
-        <button type="button" class="theme-toggle" aria-label="Switch between light and dark mode" title="Switch between light and dark mode"><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
-        <button id="logoutBtn" class="btn-secondary">Log Out</button>
-      </div>
+      <button type="button" id="homeBtn" class="btn-secondary hidden" style="padding:8px 12px">Home</button>
     </div>
-    <!-- Role-based tab bar — only the tabs this staff member's role is
-         allowed to see get rendered here (see ROLE_VIEWS in the script). -->
-    <nav id="roleTabs" class="max-w-4xl mx-auto px-6 flex gap-2 overflow-x-auto pb-4 hidden"></nav>
+    <nav id="roleTabs" class="hidden"></nav>
   </header>
 
-  <main class="max-w-4xl mx-auto px-6 py-10">
+  <!-- Hamburger drawer: main menu, theme and log out -->
+  <div id="navScrim"></div>
+  <aside id="navDrawer" aria-label="Main menu" aria-hidden="true">
+    <div class="px-4 py-4 border-b border-slate-800 flex items-start justify-between gap-2">
+      <div class="min-w-0">
+        <div class="font-display font-bold text-white">MainTown Admin</div>
+        <p class="text-xs text-slate-500 break-all" id="loggedInAs"></p>
+      </div>
+      <button type="button" id="navClose" class="hb-btn" aria-label="Close menu" style="width:34px;height:34px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div id="navList" class="flex-1 overflow-y-auto p-3 space-y-1"></div>
+    <div class="p-3 border-t border-slate-800 flex items-center gap-2">
+      <button type="button" class="theme-toggle" aria-label="Switch between light and dark mode" title="Switch between light and dark mode"><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+      <span class="text-xs text-slate-500 flex-1">Light / dark</span>
+      <button id="logoutBtn" class="btn-secondary">Log Out</button>
+    </div>
+  </aside>
+
+  <main class="max-w-4xl mx-auto px-4 sm:px-6 py-8">
+
+    <!-- ---- Home: tap a card to open that screen ---- -->
+    <section data-view="home">
+      <h2 class="font-display font-bold text-2xl text-white" id="homeHello">Welcome</h2>
+      <p class="text-sm text-slate-400 mt-1 mb-5">Tap a card to open it. Use the menu at the top left to jump anywhere.</p>
+      <input id="homeSearch" type="search" placeholder="Search screens" autocomplete="off" class="w-full mb-5 bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white" />
+      <div id="homeGrid" class="home-grid"></div>
+    </section>
 
     <!-- ---- Bulk Import (paste many listings at once) ---- -->
     <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 mb-10" id="bulkImportSection" data-view="listings">
@@ -1171,6 +1225,10 @@
   };
   const ROLE_LABELS_STAFF = { super_admin: 'Super Admin', developer: 'Developer', finance: 'Finance', legal: 'Legal', customer_service: 'Customer Service', media_editor: 'Media', sales_staff: 'Sales Staff' };
   const VIEW_LABELS = { support: 'Support Dashboard', supportchat: 'Support Chat', legalchat: 'Legal Chat', explore: 'Explore Content', listings: 'Listings', partners: 'Partners', signups: 'Sign-Ups', quickfix: 'Quick Fix Requests', inspections: 'Inspection Logs', transactions: 'Transactions', teamchat: 'Team Chat', legalreview: 'Legal Review', members: 'Members & Upgrades', users: 'All Users', landlords: 'Managed Landlords', finance: 'Finance', staff: 'Staff Access' };
+  const VIEW_DESC = { support: 'Customer requests and tickets', supportchat: 'Live chat with customers', legalchat: 'Live chat for legal questions', explore: 'Housing updates and content posts', listings: 'Add, edit and publish listings', partners: 'Partner companies and agents', signups: 'New sign-ups and KYC documents', quickfix: 'Repair and quick fix requests', inspections: 'Inspection and booking schedule', transactions: 'Payments activity', teamchat: 'Chat with your team', legalreview: 'Review listings and documents', members: 'Members and upgrades', users: 'Everyone on the platform', landlords: 'Managed landlords and properties', finance: 'Payouts, fees and revenue', staff: 'Add staff and set roles' };
+  const VIEW_ICON = { support: '<path d="M3 12a9 9 0 0118 0v5a2 2 0 01-2 2h-2v-6h4M3 12v5a2 2 0 002 2h2v-6H3"/>', supportchat: '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/>', legalchat: '<path d="M12 3v18M5 7h14M5 7l-3 7a3 3 0 006 0L5 7zm14 0l-3 7a3 3 0 006 0l-3-7zM8 21h8"/>', explore: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5 5-2z"/>', listings: '<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9z"/>', partners: '<path d="M16 11a3 3 0 100-6 3 3 0 000 6zM8 11a3 3 0 100-6 3 3 0 000 6zM2 20a6 6 0 0112 0M10 20a6 6 0 0112 0"/>', signups: '<path d="M15 19a6 6 0 00-12 0M9 11a4 4 0 100-8 4 4 0 000 8zM19 8v6M16 11h6"/>', quickfix: '<path d="M14.7 6.3a4 4 0 005 5L21 13l-8 8-4-4 8-8-2.3-2.3zM3 21l4-4"/>', inspections: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/>', transactions: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', teamchat: '<path d="M17 8h2a2 2 0 012 2v8l-4-3h-6a2 2 0 01-2-2v-1M15 4H5a2 2 0 00-2 2v8l4-3h8a2 2 0 002-2V6a2 2 0 00-2-2z"/>', legalreview: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM9 12l2 2 4-4"/>', members: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z"/>', users: '<path d="M17 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M10 10a4 4 0 100-8 4 4 0 000 8zM21 20v-2a4 4 0 00-3-3.9M16 2.1a4 4 0 010 7.8"/>', landlords: '<path d="M4 21V5a1 1 0 011-1h9a1 1 0 011 1v16M15 9h4a1 1 0 011 1v11M3 21h18M8 8h3M8 12h3M8 16h3"/>', finance: '<rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/>', staff: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><circle cx="12" cy="10" r="2"/><path d="M8.5 16a3.5 3.5 0 017 0"/>' };
+  const icoSvg = (v) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${VIEW_ICON[v] || '<circle cx="12" cy="12" r="9"/>'}</svg>`;
+  const viewLabel = (v) => (currentStaffRole === 'developer' && v === 'finance') ? 'Transactions' : (VIEW_LABELS[v] || v);
   let currentStaffRole = null;
   let currentStaffName = null;
   let currentView = null;
@@ -1200,14 +1258,41 @@
     return null;
   }
 
+  const HOME_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>';
   function renderRoleTabs() {
-    const tabsEl = document.getElementById('roleTabs');
     const views = ROLE_VIEWS[currentStaffRole] || [];
-    tabsEl.classList.toggle('hidden', views.length <= 1);
-    tabsEl.innerHTML = views.map(v =>
-      `<button type="button" class="role-tab-btn chip ${v === currentView ? 'active' : ''}" data-view="${v}">${(currentStaffRole === 'developer' && v === 'finance') ? 'Transactions' : VIEW_LABELS[v]}</button>`
-    ).join('');
+    // Drawer menu
+    document.getElementById('navList').innerHTML =
+      `<button type="button" class="nav-item ${currentView === 'home' ? 'active' : ''}" data-nav="home">${HOME_ICO}<span>Home</span></button>` +
+      views.map(v => `<button type="button" class="nav-item ${v === currentView ? 'active' : ''}" data-nav="${v}">${icoSvg(v)}<span>${viewLabel(v)}</span></button>`).join('');
+    // Header title and Home button
+    const isHome = currentView === 'home';
+    document.getElementById('screenTitle').textContent = isHome ? 'MainTown Admin' : viewLabel(currentView);
+    document.getElementById('screenSub').textContent = isHome ? (ROLE_LABELS_STAFF[currentStaffRole] || '') : (VIEW_DESC[currentView] || '');
+    document.getElementById('homeBtn').classList.toggle('hidden', isHome);
   }
+
+  function renderHome() {
+    const views = ROLE_VIEWS[currentStaffRole] || [];
+    const q = (document.getElementById('homeSearch').value || '').trim().toLowerCase();
+    const list = views.filter(v => !q || (viewLabel(v) + ' ' + (VIEW_DESC[v] || '')).toLowerCase().includes(q));
+    document.getElementById('homeGrid').innerHTML = list.length ? list.map(v =>
+      `<button type="button" class="home-card" data-nav="${v}"><span class="hc-ico">${icoSvg(v)}</span><span class="hc-t">${viewLabel(v)}</span><span class="hc-d">${VIEW_DESC[v] || ''}</span></button>`
+    ).join('') : '<p class="text-sm text-slate-500 col-span-full">No screen matches that search.</p>';
+    const nm = (currentStaffName || '').split(/[ @]/)[0];
+    document.getElementById('homeHello').textContent = nm ? `Welcome, ${nm}` : 'Welcome';
+  }
+
+  function openNav() { document.getElementById('navDrawer').classList.add('open'); document.getElementById('navScrim').classList.add('open'); document.getElementById('navDrawer').setAttribute('aria-hidden', 'false'); }
+  function closeNav() { document.getElementById('navDrawer').classList.remove('open'); document.getElementById('navScrim').classList.remove('open'); document.getElementById('navDrawer').setAttribute('aria-hidden', 'true'); }
+  document.getElementById('navOpen').addEventListener('click', openNav);
+  document.getElementById('navClose').addEventListener('click', closeNav);
+  document.getElementById('navScrim').addEventListener('click', closeNav);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeNav(); });
+  document.getElementById('homeBtn').addEventListener('click', () => switchView('home'));
+  document.getElementById('homeSearch').addEventListener('input', renderHome);
+  document.getElementById('navList').addEventListener('click', (e) => { const b = e.target.closest('[data-nav]'); if (b) { closeNav(); switchView(b.dataset.nav); } });
+  document.getElementById('homeGrid').addEventListener('click', (e) => { const b = e.target.closest('[data-nav]'); if (b) switchView(b.dataset.nav); });
 
   function switchView(view) {
     currentView = view;
@@ -1215,6 +1300,8 @@
       el.classList.toggle('hidden', el.dataset.view !== view);
     });
     renderRoleTabs();
+    if (view === 'home') renderHome();
+    window.scrollTo(0, 0);
     if (view === 'listings') { loadExistingListings(); refreshLandlordOptions(); }
     if (view === 'landlords') loadManagedLandlords();
     if (view === 'legalreview') loadLegalReview();
@@ -1234,10 +1321,6 @@
     if (view === 'staff') loadStaffUsers();
   }
 
-  document.getElementById('roleTabs').addEventListener('click', (e) => {
-    const btn = e.target.closest('.role-tab-btn');
-    if (btn) switchView(btn.dataset.view);
-  });
 
   // ---------- Staff password reset ----------
   // Every staff reset email lands on reset-password.html (same folder as this
@@ -1305,7 +1388,7 @@
     loginScreen.classList.add('hidden');
     adminScreen.classList.remove('hidden');
     document.getElementById('loggedInAs').textContent = `${session.user.email} · ${ROLE_LABELS_STAFF[currentStaffRole] || currentStaffRole}`;
-    switchView(ROLE_VIEWS[currentStaffRole][0]);
+    switchView('home');
   }
 
   document.getElementById('loginBtn').addEventListener('click', async () => {
