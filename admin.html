@@ -3695,7 +3695,13 @@ ${s.agreementSignedUrl ? `<a href="${s.agreementSignedUrl}" target="_blank" rel=
     const b = t => '<span class="text-slate-100 font-medium">' + escapeQuickFix(t) + '</span>';
     const contact = o => { const c = [o && o.phone, o && o.email].filter(Boolean).map(escapeQuickFix).join(' · '); return c ? '<div class="text-slate-500">' + c + '</div>' : ''; };
     const rows = [];
-    if (m && m.listed_by && m.landlord) {
+    if (m && m.owner_agent) {
+      const oa = m.owner_agent, nm = (m.landlord && m.landlord.name) || oa.kyc_name || oa.account_name || r.submitted_by_name || 'the agent';
+      rows.push(['Listed by', b(nm) + ' <span class="text-[10px] px-1.5 py-0.5 rounded border border-amber-500/40 text-amber-300">Owner-agent</span>' + contact(m.landlord || oa)]);
+      rows.push(['Ownership', 'The agent says they <b>own this property</b>. There is no landlord to approve it, so the title is the only proof.']);
+      rows.push(['Name check', '<span class="text-amber-300">Required before approval:</span> the name on the title document must match <b class="text-slate-100">' + escapeQuickFix(oa.kyc_name || oa.account_name || nm) + '</b>' + (oa.kyc_name ? '' : ' (no verified ID name on file, check the agent’s KYC first)') + '. If it is in a company, family member or other name, decline and ask for a landlord-permission listing or an authorisation letter.']);
+      if (m.address) rows.push(['Address', escapeQuickFix(m.address)]);
+    } else if (m && m.listed_by && m.landlord) {
       const ll = m.landlord.name || r.owner_name || 'the landlord';
       if (m.listed_by.role === 'agent') rows.push(['Listed by', b(m.listed_by.name || r.agent_name || 'An agent') + ' <span class="text-[10px] px-1.5 py-0.5 rounded border border-sky-500/30 text-sky-300">Agent</span>' + contact(m.listed_by)]);
       rows.push(['Landlord', b(ll) + (m.listed_by.role === 'agent' ? '' : ' <span class="text-[10px] px-1.5 py-0.5 rounded border border-slate-600 text-slate-300">Listed directly</span>') + contact(m.landlord)]);
@@ -3790,6 +3796,7 @@ ${s.agreementSignedUrl ? `<a href="${s.agreementSignedUrl}" target="_blank" rel=
         + lrMediaHtml(l)
         + (fees.length ? '<div class="mt-2 text-[11px] text-slate-300 grid sm:grid-cols-2 gap-x-4">' + fees.map(t => '<span>' + escapeQuickFix(t) + '</span>').join('') + '</div>' : '')
         + (feats.length ? '<p class="text-[11px] text-slate-500 mt-1">' + feats.map(escapeQuickFix).join(' · ') + '</p>' : '')
+        + (host.ownerAgent === true ? '<div class="mt-2 text-xs rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-amber-200"><b>Owner-agent listing.</b> The agent says they own this property, so there is no landlord approval. Before approving, check that the name on the title document matches <b>' + escapeQuickFix(host.name || 'the agent') + '</b> and their verified ID. If the title is in another name, decline.</div>' : '')
         + (hostLines ? '<div class="mt-2 text-xs space-y-0.5">' + hostLines + '</div>' : '')
         + '<div class="mt-2 flex gap-2 flex-wrap">' + docBtns + '</div>'
         + '<div class="flex gap-2 mt-3"><button type="button" class="btn-primary !py-1.5 !text-xs" data-lr-act="approve" data-kind="lst" data-id="' + escapeQuickFix(l.id) + '">Approve and go live</button><button type="button" class="btn-secondary !py-1.5 !text-xs" data-lr-act="decline" data-kind="lst" data-id="' + escapeQuickFix(l.id) + '">Decline</button></div>'
@@ -3961,6 +3968,10 @@ ${s.agreementSignedUrl ? `<a href="${s.agreementSignedUrl}" target="_blank" rel=
     if (act === 'decline') { lrOpenForm = kind + ':' + id; renderLegalReview(); return; }
     if (act === 'approve') {
       { const dr = kind === 'doc' ? lrDocs.find(x => String(x.id) === String(id)) : null; if (dr && lrDupFlags(dr).length && !confirm('This listing has possible duplicate flags (see the amber box). Approve anyway?')) return; }
+      { const hit2 = kind === 'lst' ? lrPending.find(x => x.listing && String(x.listing.id) === String(id)) : null;
+        if (hit2 && hit2.submission && hit2.submission.host && hit2.submission.host.ownerAgent === true && !confirm('OWNER-AGENT LISTING. Have you confirmed that the name on the title matches ' + (hit2.submission.host.name || 'the agent') + '? Approve only if it does.')) return; }
+      { const dr2 = kind === 'doc' ? lrDocs.find(x => String(x.id) === String(id)) : null, mm = dr2 ? lrMetaOf(dr2) : null;
+        if (mm && mm.owner_agent && !confirm('OWNER-AGENT LISTING. Have you confirmed that the name on the title matches ' + ((mm.owner_agent.kyc_name || mm.owner_agent.account_name || 'the agent')) + '? Approve only if it does.')) return; }
       if (!confirm(kind === 'lst' ? 'Approve this listing? It goes live on the app and the website straight away.' : kind === 'doc' ? 'Approve these documents? The listing will go live.' : 'Mark this person\'s ID as verified?')) return;
       btn.disabled = true;
       if (await lrDecide(kind, id, true, null)) { showToast(kind === 'lst' ? 'Approved. The listing is now live.' : kind === 'doc' ? 'Approved. The listing goes live in the app.' : 'Marked as verified.'); lrOpenForm = null; await loadLegalReview(); } else btn.disabled = false;

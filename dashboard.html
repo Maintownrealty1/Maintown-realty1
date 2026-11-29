@@ -1274,8 +1274,9 @@
       '<div class="f-2"><label class="fld">Photos <span class="hint">(at least 5 recommended, up to 12)</span><input class="in" type="file" id="lfPhotos" accept="image/*" multiple></label><label class="fld">Walkthrough video <span class="hint">(optional, up to 100 MB)</span><input class="in" type="file" id="lfVideoFile" accept="video/*"></label></div>' +
       '<label class="fld">Title / ownership documents <b style="color:var(--bad,#dc2626)">*</b> <span class="hint" id="lfDocHint">(required, PDF or photo. Shown only to MainTown’s legal team)</span><input class="in" type="file" id="lfDocs" accept="image/*,.pdf" multiple></label>' +
       '<label class="fld hidden" id="lfAboutWrap"><span id="lfAboutLbl">About this space</span><textarea class="in" id="lfDesc" placeholder="What makes it special?"></textarea></label>' +
-      (isAgent() ? '<div style="border-top:1px solid var(--line-soft);padding-top:14px"><label class="fld">Landlord / owner</label><div class="seg" id="lfMode"><button type="button" data-lf-mode="existing" class="on">Existing landlord</button><button type="button" data-lf-mode="new">New landlord</button></div>' +
-        '<div class="f" style="margin-top:12px"><div class="f-2"><label class="fld">Full name<input class="in" id="lfLName"></label><label class="fld">Phone<input class="in" id="lfLPhone" type="tel" placeholder="080X XXX XXXX"></label></div><label class="fld">Email<input class="in" id="lfLEmail" type="email"></label><p style="margin:0;color:var(--faint);font-size:12px">The landlord adds their own payout account and ID when they activate their account. You never enter bank details for them.</p></div></div>' : '') +
+      (isAgent() ? '<div style="border-top:1px solid var(--line-soft);padding-top:14px"><label class="fld">Landlord / owner</label><div class="seg" id="lfMode"><button type="button" data-lf-mode="existing" class="on">Existing landlord</button><button type="button" data-lf-mode="new">New landlord</button><button type="button" data-lf-mode="self">I own this property</button></div>' +
+        '<div id="lfSelfNote" class="notice hidden" style="margin-top:12px">You are listing a property you own. Upload your title documents above. MainTown’s legal team checks that the name on the title matches your verified identity before it goes live. If the title is in someone else’s name, choose Existing or New landlord instead.</div>' +
+        '<div class="f" id="lfOwnerFields" style="margin-top:12px"><div class="f-2"><label class="fld">Full name<input class="in" id="lfLName"></label><label class="fld">Phone<input class="in" id="lfLPhone" type="tel" placeholder="080X XXX XXXX"></label></div><label class="fld">Email<input class="in" id="lfLEmail" type="email"></label><p style="margin:0;color:var(--faint);font-size:12px">The landlord adds their own payout account and ID when they activate their account. You never enter bank details for them.</p></div></div>' : '') +
       '</div>', foot: '<button class="btn" data-act="modal-close">Cancel</button><button class="btn primary" data-act="lf-submit">' + 'Submit for review' + '</button>' });
     fillCities(); dynFields(); return w;
   }
@@ -1377,7 +1378,8 @@
     const title = txt('lfTitle');
     if (title.length < 4) return toast('Add a title for the listing.');
     const f = buildFormat(); if (f.err) return toast(f.err);
-    if (isAgent() && (txt('lfLName').length < 2 || txt('lfLPhone').replace(/\D/g, '').length < 10)) return toast('Add the landlord’s name and phone number.');
+    const ownSelf = isAgent() && !!document.querySelector('#lfMode button.on[data-lf-mode="self"]');
+    if (isAgent() && !ownSelf && (txt('lfLName').length < 2 || txt('lfLPhone').replace(/\D/g, '').length < 10)) return toast('Add the landlord’s name and phone number.');
     const photos = Array.from($('#lfPhotos').files || []), docs = Array.from($('#lfDocs').files || []), vid = ($('#lfVideoFile').files || [])[0];
     if (!docs.length) return toast('Upload at least one title or ownership document. MainTown’s legal team needs it before your listing can be reviewed.');
     if (photos.length > 12) return toast('Choose up to 12 photos.');
@@ -1393,7 +1395,7 @@
         if (vid) { setBusy('Uploading video…'); const path = 'host/' + uid + '/' + stamp + '-v-' + safeName(vid.name); const up = await sb.storage.from('listing-media').upload(path, vid, { cacheControl: '31536000', upsert: false }); if (up.error) throw up.error; video = sb.storage.from('listing-media').getPublicUrl(path).data.publicUrl; }
         for (let i = 0; i < docs.length; i++) { setBusy('Uploading document ' + (i + 1) + ' of ' + docs.length + '…'); const path = uid + '/' + stamp + '-d' + i + '-' + safeName(docs[i].name); const up = await sb.storage.from('listing-docs').upload(path, docs[i], { upsert: false }); if (up.error) throw up.error; documents.push({ label: LF.cat === 'land' ? 'Title / ownership document' : 'Ownership document', name: docs[i].name, path, kind: 'document' }); }
         setBusy('Submitting…');
-        const host = isAgent() ? { name: txt('lfLName'), phone: txt('lfLPhone'), email: txt('lfLEmail') } : { name: S.profile.name, phone: '', email: S.profile.email };
+        const host = ownSelf ? { name: S.profile.name, phone: S.profile.phone || '', email: S.profile.email || '', ownerAgent: true } : isAgent() ? { name: txt('lfLName'), phone: txt('lfLPhone'), email: txt('lfLEmail') } : { name: S.profile.name, phone: '', email: S.profile.email };
         const r = await sb.rpc('dashboard_submit_listing', { p: { category: f.db, title, location: area, city: txt('lfCity'), beds: f.beds, rent: f.rent, annual_rent: f.annual, fees: f.fees, features: [], images, video, documents, host } });
         if (r.error) throw r.error;
         closeModal(); toast('Submitted. It goes live once MainTown approves it.'); await Api.load(); TAB.listings = 'pending'; go('listings'); rerender(); refreshNav();
@@ -1670,7 +1672,7 @@
     const m = t.closest('#modal'); if (m && t.id === 'modal' ) { closeModal(); return; }
     const cat = t.closest('[data-lf-cat]'); if (cat) { LF.cat = cat.dataset.lfCat; document.querySelectorAll('#lfCat button').forEach(b => b.classList.toggle('on', b === cat)); $('#lfEventNote').classList.toggle('hidden', LF.cat !== 'event'); dynFields(); return; }
     const kind = t.closest('[data-lf-kind]'); if (kind) { LF.kind = kind.dataset.lfKind; dynFields(); return; }
-    const mode = t.closest('[data-lf-mode]'); if (mode) { document.querySelectorAll('#lfMode button').forEach(b => b.classList.toggle('on', b === mode)); return; }
+    const mode = t.closest('[data-lf-mode]'); if (mode) { document.querySelectorAll('#lfMode button').forEach(b => b.classList.toggle('on', b === mode)); const self = mode.dataset.lfMode === 'self'; const of = document.getElementById('lfOwnerFields'), sn = document.getElementById('lfSelfNote'); if (of) of.classList.toggle('hidden', self); if (sn) sn.classList.toggle('hidden', !self); return; }
     const a = t.closest('[data-act]'); if (!a || a.disabled) return;
     const fn = ACT[a.dataset.act]; if (fn) fn(a.dataset.id, a);
   });
