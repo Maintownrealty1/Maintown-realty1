@@ -3695,7 +3695,13 @@ ${s.agreementSignedUrl ? `<a href="${s.agreementSignedUrl}" target="_blank" rel=
     const b = t => '<span class="text-slate-100 font-medium">' + escapeQuickFix(t) + '</span>';
     const contact = o => { const c = [o && o.phone, o && o.email].filter(Boolean).map(escapeQuickFix).join(' · '); return c ? '<div class="text-slate-500">' + c + '</div>' : ''; };
     const rows = [];
-    if (m && m.owner_agent) {
+    if (m && m.company_owned) {
+      const co = m.company_owned, names = (co.accepted_names || []).filter(Boolean);
+      rows.push(['Listed by', b(co.company_name || r.owner_name || 'A company') + ' <span class="text-[10px] px-1.5 py-0.5 rounded border border-violet-500/40 text-violet-300">Company-owned</span>' + (co.cac ? '<div class="text-slate-500">CAC / reg. ' + escapeQuickFix(co.cac) + '</div>' : '')]);
+      rows.push(['Approved by', 'The CEO, ' + b(co.ceo_kyc_name || co.ceo_name || 'unknown') + ', attached the title documents' + (m.landlord_approved_at ? ' on ' + inspTs(m.landlord_approved_at) : '') + '.']);
+      rows.push(['Name check', '<span class="text-amber-300">Required before approval:</span> the title may be in the company name or in the CEO’s own name. It must match one of: <b class="text-slate-100">' + (names.length ? names.map(escapeQuickFix).join(' or ') : 'the company or its CEO') + '</b>. Any other name means decline.']);
+      if (m.address) rows.push(['Address', escapeQuickFix(m.address)]);
+    } else if (m && m.owner_agent) {
       const oa = m.owner_agent, nm = (m.landlord && m.landlord.name) || oa.kyc_name || oa.account_name || r.submitted_by_name || 'the agent';
       rows.push(['Listed by', b(nm) + ' <span class="text-[10px] px-1.5 py-0.5 rounded border border-amber-500/40 text-amber-300">Owner-agent</span>' + contact(m.landlord || oa)]);
       rows.push(['Ownership', 'The agent says they <b>own this property</b>. There is no landlord to approve it, so the title is the only proof.']);
@@ -3796,6 +3802,7 @@ ${s.agreementSignedUrl ? `<a href="${s.agreementSignedUrl}" target="_blank" rel=
         + lrMediaHtml(l)
         + (fees.length ? '<div class="mt-2 text-[11px] text-slate-300 grid sm:grid-cols-2 gap-x-4">' + fees.map(t => '<span>' + escapeQuickFix(t) + '</span>').join('') + '</div>' : '')
         + (feats.length ? '<p class="text-[11px] text-slate-500 mt-1">' + feats.map(escapeQuickFix).join(' · ') + '</p>' : '')
+        + (host.companyOwned === 'true' || host.companyOwned === true ? '<div class="mt-2 text-xs rounded-lg border border-violet-500/40 bg-violet-500/10 px-3 py-2 text-violet-200"><b>Company-owned listing.</b> The title must be in <b>' + escapeQuickFix(host.companyName || 'the company') + '</b> or in the CEO’s own name (' + escapeQuickFix(host.companyCeo || 'CEO') + '). Check the documents before approving.</div>' : '')
         + (host.ownerAgent === true ? '<div class="mt-2 text-xs rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-amber-200"><b>Owner-agent listing.</b> The agent says they own this property, so there is no landlord approval. Before approving, check that the name on the title document matches <b>' + escapeQuickFix(host.name || 'the agent') + '</b> and their verified ID. If the title is in another name, decline.</div>' : '')
         + (hostLines ? '<div class="mt-2 text-xs space-y-0.5">' + hostLines + '</div>' : '')
         + '<div class="mt-2 flex gap-2 flex-wrap">' + docBtns + '</div>'
@@ -3970,6 +3977,8 @@ ${s.agreementSignedUrl ? `<a href="${s.agreementSignedUrl}" target="_blank" rel=
       { const dr = kind === 'doc' ? lrDocs.find(x => String(x.id) === String(id)) : null; if (dr && lrDupFlags(dr).length && !confirm('This listing has possible duplicate flags (see the amber box). Approve anyway?')) return; }
       { const hit2 = kind === 'lst' ? lrPending.find(x => x.listing && String(x.listing.id) === String(id)) : null;
         if (hit2 && hit2.submission && hit2.submission.host && hit2.submission.host.ownerAgent === true && !confirm('OWNER-AGENT LISTING. Have you confirmed that the name on the title matches ' + (hit2.submission.host.name || 'the agent') + '? Approve only if it does.')) return; }
+      { const dr3 = kind === 'doc' ? lrDocs.find(x => String(x.id) === String(id)) : null, m3 = dr3 ? lrMetaOf(dr3) : null;
+        if (m3 && m3.company_owned && !confirm('COMPANY-OWNED LISTING. Have you confirmed that the name on the title matches ' + ((m3.company_owned.accepted_names || []).join(' or ') || 'the company or its CEO') + '? Approve only if it does.')) return; }
       { const dr2 = kind === 'doc' ? lrDocs.find(x => String(x.id) === String(id)) : null, mm = dr2 ? lrMetaOf(dr2) : null;
         if (mm && mm.owner_agent && !confirm('OWNER-AGENT LISTING. Have you confirmed that the name on the title matches ' + ((mm.owner_agent.kyc_name || mm.owner_agent.account_name || 'the agent')) + '? Approve only if it does.')) return; }
       if (!confirm(kind === 'lst' ? 'Approve this listing? It goes live on the app and the website straight away.' : kind === 'doc' ? 'Approve these documents? The listing will go live.' : 'Mark this person\'s ID as verified?')) return;
