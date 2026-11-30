@@ -797,6 +797,20 @@
     </section>
 
     <!-- ---- Quick Fix service requests ---- -->
+    <!-- ---- Bookings & Agreements: stays, event bookings, tenancy / sale agreements, land assets (read-only; from app_records) ---- -->
+    <section data-view="records">
+      <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+        <div>
+          <h2 class="font-display font-semibold text-lg text-white mb-1">Bookings &amp; Agreements</h2>
+          <p class="text-sm text-slate-500">What guests, tenants and buyers have booked or signed in the app and on the website. Read-only.</p>
+        </div>
+        <button type="button" id="recRefreshBtn" class="btn-secondary">Refresh</button>
+      </div>
+      <div id="recTabs" class="flex flex-wrap gap-2 mb-3"></div>
+      <input id="recSearch" type="search" autocomplete="off" placeholder="Search by name, property or reference" class="w-full mb-4 bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white" />
+      <div id="recList" class="space-y-3"></div>
+    </section>
+
     <section data-view="quickfix">
       <div class="flex flex-wrap items-start justify-between gap-3 mb-5">
         <div>
@@ -1210,23 +1224,23 @@
   // Which dashboard tabs each role gets. Edit these arrays to change who
   // sees what — the tab bar and every data load below all key off this.
   const ROLE_VIEWS = {
-    super_admin: ['support', 'supportchat', 'legalchat', 'explore', 'listings', 'partners', 'signups', 'users', 'legalreview', 'members', 'quickfix', 'inspections', 'landlords', 'finance', 'teamchat', 'staff'],
+    super_admin: ['support', 'supportchat', 'legalchat', 'explore', 'listings', 'partners', 'signups', 'users', 'legalreview', 'records', 'members', 'quickfix', 'inspections', 'landlords', 'finance', 'teamchat', 'staff'],
     // Developer: monitors transactions only (read-only, last 7 days, no names, no revenue totals) and has no finance controls.
     developer:   ['support', 'explore', 'listings', 'partners', 'signups', 'users', 'quickfix', 'inspections', 'finance', 'teamchat'],
-    finance:     ['finance', 'landlords', 'teamchat'],
+    finance:     ['finance', 'records', 'landlords', 'teamchat'],
     // Sales staff follow up inspections and bookings; nothing else.
-    sales_staff: ['inspections', 'teamchat'],
-    legal:       ['signups', 'users', 'legalreview', 'legalchat', 'members', 'teamchat'],
+    sales_staff: ['inspections', 'records', 'teamchat'],
+    legal:       ['signups', 'users', 'legalreview', 'records', 'legalchat', 'members', 'teamchat'],
     // Least privilege: support sees customer requests and the inspection/booking schedule,
     // never finance, sign-up (KYC) documents, listings admin or staff access.
-    customer_service: ['support', 'supportchat', 'users', 'quickfix', 'inspections', 'teamchat'],
+    customer_service: ['support', 'supportchat', 'users', 'quickfix', 'inspections', 'records', 'teamchat'],
     // Content team: writes Explore / Housing Updates posts and nothing else.
     media_editor: ['explore', 'teamchat'],
   };
   const ROLE_LABELS_STAFF = { super_admin: 'Super Admin', developer: 'Developer', finance: 'Finance', legal: 'Legal', customer_service: 'Customer Service', media_editor: 'Media', sales_staff: 'Sales Staff' };
-  const VIEW_LABELS = { support: 'Support Dashboard', supportchat: 'Support Chat', legalchat: 'Legal Chat', explore: 'Explore Content', listings: 'Listings', partners: 'Partners', signups: 'Sign-Ups', quickfix: 'Quick Fix Requests', inspections: 'Inspection Logs', transactions: 'Transactions', teamchat: 'Team Chat', legalreview: 'Legal Review', members: 'Members & Upgrades', users: 'All Users', landlords: 'Managed Landlords', finance: 'Finance', staff: 'Staff Access' };
-  const VIEW_DESC = { support: 'Customer requests and tickets', supportchat: 'Live chat with customers', legalchat: 'Live chat for legal questions', explore: 'Housing updates and content posts', listings: 'Add, edit and publish listings', partners: 'Partner companies and agents', signups: 'New sign-ups and KYC documents', quickfix: 'Repair and quick fix requests', inspections: 'Inspection and booking schedule', transactions: 'Payments activity', teamchat: 'Chat with your team', legalreview: 'Review listings and documents', members: 'Members and upgrades', users: 'Everyone on the platform', landlords: 'Managed landlords and properties', finance: 'Payouts, fees and revenue', staff: 'Add staff and set roles' };
-  const VIEW_ICON = { support: '<path d="M3 12a9 9 0 0118 0v5a2 2 0 01-2 2h-2v-6h4M3 12v5a2 2 0 002 2h2v-6H3"/>', supportchat: '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/>', legalchat: '<path d="M12 3v18M5 7h14M5 7l-3 7a3 3 0 006 0L5 7zm14 0l-3 7a3 3 0 006 0l-3-7zM8 21h8"/>', explore: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5 5-2z"/>', listings: '<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9z"/>', partners: '<path d="M16 11a3 3 0 100-6 3 3 0 000 6zM8 11a3 3 0 100-6 3 3 0 000 6zM2 20a6 6 0 0112 0M10 20a6 6 0 0112 0"/>', signups: '<path d="M15 19a6 6 0 00-12 0M9 11a4 4 0 100-8 4 4 0 000 8zM19 8v6M16 11h6"/>', quickfix: '<path d="M14.7 6.3a4 4 0 005 5L21 13l-8 8-4-4 8-8-2.3-2.3zM3 21l4-4"/>', inspections: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/>', transactions: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', teamchat: '<path d="M17 8h2a2 2 0 012 2v8l-4-3h-6a2 2 0 01-2-2v-1M15 4H5a2 2 0 00-2 2v8l4-3h8a2 2 0 002-2V6a2 2 0 00-2-2z"/>', legalreview: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM9 12l2 2 4-4"/>', members: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z"/>', users: '<path d="M17 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M10 10a4 4 0 100-8 4 4 0 000 8zM21 20v-2a4 4 0 00-3-3.9M16 2.1a4 4 0 010 7.8"/>', landlords: '<path d="M4 21V5a1 1 0 011-1h9a1 1 0 011 1v16M15 9h4a1 1 0 011 1v11M3 21h18M8 8h3M8 12h3M8 16h3"/>', finance: '<rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/>', staff: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><circle cx="12" cy="10" r="2"/><path d="M8.5 16a3.5 3.5 0 017 0"/>' };
+  const VIEW_LABELS = { support: 'Support Dashboard', supportchat: 'Support Chat', legalchat: 'Legal Chat', explore: 'Explore Content', records: 'Bookings & Agreements', listings: 'Listings', partners: 'Partners', signups: 'Sign-Ups', quickfix: 'Quick Fix Requests', inspections: 'Inspection Logs', transactions: 'Transactions', teamchat: 'Team Chat', legalreview: 'Legal Review', members: 'Members & Upgrades', users: 'All Users', landlords: 'Managed Landlords', finance: 'Finance', staff: 'Staff Access' };
+  const VIEW_DESC = { support: 'Customer requests and tickets', supportchat: 'Live chat with customers', legalchat: 'Live chat for legal questions', explore: 'Housing updates and content posts', listings: 'Add, edit and publish listings', partners: 'Partner companies and agents', signups: 'New sign-ups and KYC documents', quickfix: 'Repair and quick fix requests', records: 'Stays, event bookings and signed agreements', inspections: 'Inspection and booking schedule', transactions: 'Payments activity', teamchat: 'Chat with your team', legalreview: 'Review listings and documents', members: 'Members and upgrades', users: 'Everyone on the platform', landlords: 'Managed landlords and properties', finance: 'Payouts, fees and revenue', staff: 'Add staff and set roles' };
+  const VIEW_ICON = { records: '<path d="M8 3h8l4 4v14a1 1 0 01-1 1H5a1 1 0 01-1-1V4a1 1 0 011-1h3zM8 12h8M8 16h8M8 8h4"/>', support: '<path d="M3 12a9 9 0 0118 0v5a2 2 0 01-2 2h-2v-6h4M3 12v5a2 2 0 002 2h2v-6H3"/>', supportchat: '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/>', legalchat: '<path d="M12 3v18M5 7h14M5 7l-3 7a3 3 0 006 0L5 7zm14 0l-3 7a3 3 0 006 0l-3-7zM8 21h8"/>', explore: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5 5-2z"/>', listings: '<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9z"/>', partners: '<path d="M16 11a3 3 0 100-6 3 3 0 000 6zM8 11a3 3 0 100-6 3 3 0 000 6zM2 20a6 6 0 0112 0M10 20a6 6 0 0112 0"/>', signups: '<path d="M15 19a6 6 0 00-12 0M9 11a4 4 0 100-8 4 4 0 000 8zM19 8v6M16 11h6"/>', quickfix: '<path d="M14.7 6.3a4 4 0 005 5L21 13l-8 8-4-4 8-8-2.3-2.3zM3 21l4-4"/>', inspections: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/>', transactions: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', teamchat: '<path d="M17 8h2a2 2 0 012 2v8l-4-3h-6a2 2 0 01-2-2v-1M15 4H5a2 2 0 00-2 2v8l4-3h8a2 2 0 002-2V6a2 2 0 00-2-2z"/>', legalreview: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM9 12l2 2 4-4"/>', members: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z"/>', users: '<path d="M17 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M10 10a4 4 0 100-8 4 4 0 000 8zM21 20v-2a4 4 0 00-3-3.9M16 2.1a4 4 0 010 7.8"/>', landlords: '<path d="M4 21V5a1 1 0 011-1h9a1 1 0 011 1v16M15 9h4a1 1 0 011 1v11M3 21h18M8 8h3M8 12h3M8 16h3"/>', finance: '<rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/>', staff: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><circle cx="12" cy="10" r="2"/><path d="M8.5 16a3.5 3.5 0 017 0"/>' };
   const icoSvg = (v) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${VIEW_ICON[v] || '<circle cx="12" cy="12" r="9"/>'}</svg>`;
   const viewLabel = (v) => (currentStaffRole === 'developer' && v === 'finance') ? 'Transactions' : (VIEW_LABELS[v] || v);
   let currentStaffRole = null;
@@ -1314,6 +1328,7 @@
     if (view === 'legalchat') loadLegalChat();
     if (view === 'explore') loadExplore();
     if (view === 'quickfix') loadQuickFixRequests();
+    if (view === 'records') loadRecords();
     if (view === 'inspections') loadInspections();
     if (view === 'finance') { applyFinanceRoleUi(); loadFinance(); }
     if (view === 'transactions') loadDevTransactions();
@@ -2803,6 +2818,48 @@ ${s.agreementSignedUrl ? `<a href="${s.agreementSignedUrl}" target="_blank" rel=
   // ---------- Quick Fix service requests ----------
   let quickFixCache = [];
 
+  // Marking KYC "failed" blocks the person from listing and payouts, so confirm it and ask for a short reason they will be shown.
+  function kycAsk(status) {
+    if (status !== 'failed') return '';
+    const why = prompt('Mark this verification as FAILED?\n\nThis blocks the person from listing properties and from payouts until you set it back to verified.\n\nShort reason (shown to them):');
+    return why === null ? null : why.trim();
+  }
+  // ---- Bookings & Agreements (read-only) ----
+  let recKind = null, recRows = [];
+  const REC_TABS = [['booking', 'Short-let stays', false], ['eventbooking', 'Event bookings', false], ['handover', 'Tenancy & sale agreements', true], ['asset', 'Land assets', true]];
+  const recNaira = (n) => '₦' + Number(n || 0).toLocaleString('en-NG');
+  async function loadRecords(kind) {
+    const full = currentStaffRole === 'super_admin' || currentStaffRole === 'legal';
+    const tabs = REC_TABS.filter(t => full || !t[2]);
+    if (!recKind || !tabs.some(t => t[0] === recKind)) recKind = tabs[0][0];
+    if (kind) recKind = kind;
+    document.getElementById('recTabs').innerHTML = tabs.map(t => `<button type="button" class="chip" data-rec-kind="${t[0]}" style="${t[0] === recKind ? 'border-color:#8B5CF6;color:#fff;' : ''}">${t[1]}</button>`).join('');
+    const el = document.getElementById('recList'); el.innerHTML = '<p class="text-sm text-slate-500">Loading…</p>';
+    const r = await sb.rpc('admin_records_list', { p_kind: recKind, p_limit: 300 });
+    if (r.error) { el.innerHTML = '<p class="text-sm text-red-400">Could not load: ' + escHtml(r.error.message) + ' (run 54_event_bookings_and_admin_records.sql)</p>'; return; }
+    recRows = r.data || []; renderRecords();
+  }
+  function renderRecords() {
+    const el = document.getElementById('recList'); if (!el) return;
+    const q = (document.getElementById('recSearch').value || '').trim().toLowerCase();
+    const rows = recRows.filter(x => !q || JSON.stringify(x.payload || {}).toLowerCase().includes(q));
+    if (!rows.length) { el.innerHTML = '<p class="text-sm text-slate-500">Nothing here yet.</p>'; return; }
+    const pill = (t) => '<span class="text-[10px] px-1.5 py-0.5 rounded border border-slate-700 text-slate-300">' + escHtml(String(t || '').replace(/_/g, ' ')) + '</span>';
+    el.innerHTML = rows.map(x => {
+      const p = x.payload || {}, when = x.updated_at ? new Date(x.updated_at).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+      let title = '', lines = [];
+      if (x.kind === 'booking') { title = p.listingTitle || 'Stay'; lines = ['Guest: ' + (p.guest || '-'), (p.checkIn || '') + ' to ' + (p.checkOut || '') + ' · ' + (p.nights || 0) + ' nights (' + (p.nightsPaid || 0) + ' paid)', 'Total ' + recNaira(p.total) + (p.location ? ' · ' + p.location : '')]; }
+      else if (x.kind === 'eventbooking') { title = p.listingTitle || 'Event venue'; lines = ['Booked by: ' + (p.guest || '-') + (p.bookingRef ? ' · ' + p.bookingRef : ''), (p.eventDate || '') + (p.hours ? ' · ' + (p.startTime || '') + ' to ' + (p.endTime || '') : ' · full day') + ' · ' + (p.eventType || 'event') + ' · ' + (p.guests || 0) + ' guests', 'Hire fee ' + recNaira(p.hireFee) + ' · service charge ' + recNaira(p.serviceCharge) + ' · total ' + recNaira(p.total)]; }
+      else if (x.kind === 'handover') { title = p.agreementTitle || p.listingTitle || 'Agreement'; lines = [(p.isLand ? 'Seller ' : 'Landlord ') + (p.landlordName || '-') + ' · ' + (p.isLand ? 'Buyer ' : 'Tenant ') + (p.buyer || '-'), (p.propertyAddress || p.listingTitle || ''), 'Tenant/buyer signed: ' + (p.tenantSignedAt ? new Date(p.tenantSignedAt).toLocaleDateString('en-NG') : 'no') + ' · Landlord/seller signed: ' + (p.landlordSignedAt ? new Date(p.landlordSignedAt).toLocaleDateString('en-NG') : 'no') + (p.amount ? ' · ' + recNaira(p.amount) : '')]; }
+      else { title = p.listingTitle || p.title || 'Land asset'; lines = ['Owner: ' + (p.buyer || p.owner || '-'), (p.propertyAddress || p.location || ''), p.dispatch ? 'Title-document pick-up requested' : '']; }
+      return '<div class="rounded-xl border border-slate-800 bg-slate-900 p-4"><div class="flex items-start justify-between gap-2"><div class="font-display font-semibold text-white">' + escHtml(title) + '</div>' + pill(p.status || (x.kind === 'handover' ? 'agreement' : '')) + '</div>'
+        + '<div class="mt-1 text-xs text-slate-400 space-y-0.5">' + lines.filter(Boolean).map(l => '<div>' + escHtml(l) + '</div>').join('') + '</div><div class="mt-2 text-[11px] text-slate-500">Updated ' + escHtml(when) + '</div></div>';
+    }).join('');
+  }
+  document.getElementById('recTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-rec-kind]'); if (b) loadRecords(b.dataset.recKind); });
+  document.getElementById('recRefreshBtn').addEventListener('click', () => loadRecords());
+  document.getElementById('recSearch').addEventListener('input', renderRecords);
+
   function escapeQuickFix(value) {
     return String(value ?? '').replace(/[&<>"']/g, ch => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -3871,8 +3928,9 @@ ${s.agreementSignedUrl ? `<a href="${s.agreementSignedUrl}" target="_blank" rel=
       if (r.error || !r.data) return showToast('Could not open the selfie.', true);
       window.open(r.data.signedUrl, '_blank', 'noopener');
     } else if (t.dataset.mbset) {
-      const r = await sb.rpc('admin_set_kyc_status', { p_user: t.dataset.uid, p_status: t.dataset.mbset });
-      if (r.error) return showToast(r.error.message, true); showToast('Saved.'); loadMembers();
+      const st = t.dataset.mbset, why = kycAsk(st); if (why === null) return;
+      const r = await sb.rpc('admin_set_kyc_status', { p_user: t.dataset.uid, p_status: st, p_reason: why });
+      if (r.error) return showToast(r.error.message, true); showToast(st === 'failed' ? 'Saved. This person is now blocked from listing and payouts.' : 'Saved.'); loadMembers();
     }
   });
 
@@ -3905,7 +3963,7 @@ ${s.agreementSignedUrl ? `<a href="${s.agreementSignedUrl}" target="_blank" rel=
     const t = e.target.closest && e.target.closest('[data-aufilter],[data-auset],#auRefresh'); if (!t) return;
     if (t.dataset.aufilter) { auSource = t.dataset.aufilter; renderAllUsers(); }
     else if (t.id === 'auRefresh') loadAllUsers();
-    else if (t.dataset.auset) { const r = await sb.rpc('admin_set_kyc_status', { p_user: t.dataset.uid, p_status: t.dataset.auset }); if (r.error) return showToast(r.error.message, true); showToast('Saved.'); loadAllUsers(); }
+    else if (t.dataset.auset) { const st = t.dataset.auset, why = kycAsk(st); if (why === null) return; const r = await sb.rpc('admin_set_kyc_status', { p_user: t.dataset.uid, p_status: st, p_reason: why }); if (r.error) return showToast(r.error.message, true); showToast(st === 'failed' ? 'Saved. This person is now blocked from listing and payouts.' : 'Saved.'); loadAllUsers(); }
   });
   document.getElementById('auSearch').addEventListener('input', renderAllUsers);
   document.getElementById('auRole').addEventListener('change', renderAllUsers);
