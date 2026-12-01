@@ -1845,6 +1845,13 @@
         return;
       }
       if (!evCap || evCap < 1) { showToast('Enter the maximum number of guests the venue can hold.', true); return; }
+      { // Every venue needs a venue owner on file with a payout account, so hire fees (less the 2% service charge) have somewhere to go.
+        const mlSel = document.getElementById('f-managed-landlord'), mlId = mlSel ? mlSel.value : '';
+        const ml = mlId ? mlCache.find(x => String(x.id) === String(mlId)) : null;
+        if (!mlLoaded) { showToast('Open Managed Landlords once so venue owners load, then try again.', true); return; }
+        if (!ml) { showToast('Choose the venue owner under "Managed landlord" first. Add them in Managed Landlords if they are not there yet.', true); return; }
+        if (!ml.bank_name || !ml.account_number) { showToast(ml.full_name + ' has no payout account yet. Add their bank details in Managed Landlords so the venue can be paid.', true); return; }
+      }
       rentDisplay = `₦${evPrice.toLocaleString('en-US')}/hour`;
       fees.push(`Price Per Hour: ₦${evPrice.toLocaleString('en-US')}`);
       fees.push(`Venue Type: ${document.getElementById('f-event-venue-type').value}`);
