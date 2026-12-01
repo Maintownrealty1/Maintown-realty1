@@ -2854,7 +2854,7 @@ ${s.agreementSignedUrl ? `<a href="${s.agreementSignedUrl}" target="_blank" rel=
     const tabs = REC_TABS.filter(t => full || !t[2]);
     if (!recKind || !tabs.some(t => t[0] === recKind)) recKind = tabs[0][0];
     if (kind) recKind = kind;
-    document.getElementById('recTabs').innerHTML = tabs.map(t => `<button type="button" class="chip" data-rec-kind="${t[0]}" style="${t[0] === recKind ? 'border-color:#8B5CF6;color:#fff;' : ''}">${t[1]}</button>`).join('');
+    document.getElementById('recTabs').innerHTML = tabs.map(t => `<button type="button" class="chip${t[0] === recKind ? ' active' : ''}" data-rec-kind="${t[0]}">${t[1]}</button>`).join('');
     const el = document.getElementById('recList'); el.innerHTML = '<p class="text-sm text-slate-500">Loading…</p>';
     const r = await sb.rpc('admin_records_list', { p_kind: recKind, p_limit: 300 });
     if (r.error) { el.innerHTML = '<p class="text-sm text-red-400">Could not load: ' + escHtml(r.error.message) + ' (run 54_event_bookings_and_admin_records.sql)</p>'; return; }
@@ -2888,7 +2888,7 @@ ${s.agreementSignedUrl ? `<a href="${s.agreementSignedUrl}" target="_blank" rel=
   }
   function renderRemovals() {
     const pendingN = rmRows.filter(x => x.status === 'pending').length;
-    document.getElementById('rmTabs').innerHTML = RM_TABS.map(t => `<button type="button" class="chip" data-rm-tab="${t[0]}" style="${t[0] === rmTab ? 'border-color:#8B5CF6;color:#fff;' : ''}">${t[1]}${t[0] === 'pending' && pendingN ? ' (' + pendingN + ')' : ''}</button>`).join('');
+    document.getElementById('rmTabs').innerHTML = RM_TABS.map(t => `<button type="button" class="chip${t[0] === rmTab ? ' active' : ''}" data-rm-tab="${t[0]}">${t[1]}${t[0] === 'pending' && pendingN ? ' (' + pendingN + ')' : ''}</button>`).join('');
     const rows = rmRows.filter(x => rmTab === 'pending' ? x.status === 'pending' : rmTab === 'deleted' ? (x.kind === 'deleted' || x.kind === 'withdrawn') : x.kind === 'request');
     const el = document.getElementById('rmList');
     if (!rows.length) { el.innerHTML = '<p class="text-sm text-slate-500">Nothing here.</p>'; return; }
