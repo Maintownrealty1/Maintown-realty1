@@ -797,6 +797,19 @@
     </section>
 
     <!-- ---- Quick Fix service requests ---- -->
+    <!-- ---- Listing removals: what hosts deleted, and requests to remove locked listings ---- -->
+    <section data-view="removals">
+      <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+        <div>
+          <h2 class="font-display font-semibold text-lg text-white mb-1">Listing Removals</h2>
+          <p class="text-sm text-slate-500">Listings hosts deleted, and requests to remove listings that are locked (rented, booked, or with something in progress). A locked listing can only leave after you approve.</p>
+        </div>
+        <button type="button" id="rmRefreshBtn" class="btn-secondary">Refresh</button>
+      </div>
+      <div id="rmTabs" class="flex flex-wrap gap-2 mb-3"></div>
+      <div id="rmList" class="space-y-3"></div>
+    </section>
+
     <!-- ---- Bookings & Agreements: stays, event bookings, tenancy / sale agreements, land assets (read-only; from app_records) ---- -->
     <section data-view="records">
       <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
@@ -1224,23 +1237,23 @@
   // Which dashboard tabs each role gets. Edit these arrays to change who
   // sees what — the tab bar and every data load below all key off this.
   const ROLE_VIEWS = {
-    super_admin: ['support', 'supportchat', 'legalchat', 'explore', 'listings', 'partners', 'signups', 'users', 'legalreview', 'records', 'members', 'quickfix', 'inspections', 'landlords', 'finance', 'teamchat', 'staff'],
+    super_admin: ['support', 'supportchat', 'legalchat', 'explore', 'listings', 'removals', 'partners', 'signups', 'users', 'legalreview', 'records', 'members', 'quickfix', 'inspections', 'landlords', 'finance', 'teamchat', 'staff'],
     // Developer: monitors transactions only (read-only, last 7 days, no names, no revenue totals) and has no finance controls.
     developer:   ['support', 'explore', 'listings', 'partners', 'signups', 'users', 'quickfix', 'inspections', 'finance', 'teamchat'],
     finance:     ['finance', 'records', 'landlords', 'teamchat'],
     // Sales staff follow up inspections and bookings; nothing else.
     sales_staff: ['inspections', 'records', 'teamchat'],
-    legal:       ['signups', 'users', 'legalreview', 'records', 'legalchat', 'members', 'teamchat'],
+    legal:       ['signups', 'users', 'legalreview', 'removals', 'records', 'legalchat', 'members', 'teamchat'],
     // Least privilege: support sees customer requests and the inspection/booking schedule,
     // never finance, sign-up (KYC) documents, listings admin or staff access.
-    customer_service: ['support', 'supportchat', 'users', 'quickfix', 'inspections', 'records', 'teamchat'],
+    customer_service: ['support', 'supportchat', 'users', 'quickfix', 'inspections', 'removals', 'records', 'teamchat'],
     // Content team: writes Explore / Housing Updates posts and nothing else.
     media_editor: ['explore', 'teamchat'],
   };
   const ROLE_LABELS_STAFF = { super_admin: 'Super Admin', developer: 'Developer', finance: 'Finance', legal: 'Legal', customer_service: 'Customer Service', media_editor: 'Media', sales_staff: 'Sales Staff' };
-  const VIEW_LABELS = { support: 'Support Dashboard', supportchat: 'Support Chat', legalchat: 'Legal Chat', explore: 'Explore Content', records: 'Bookings & Agreements', listings: 'Listings', partners: 'Partners', signups: 'Sign-Ups', quickfix: 'Quick Fix Requests', inspections: 'Inspection Logs', transactions: 'Transactions', teamchat: 'Team Chat', legalreview: 'Legal Review', members: 'Members & Upgrades', users: 'All Users', landlords: 'Managed Landlords', finance: 'Finance', staff: 'Staff Access' };
-  const VIEW_DESC = { support: 'Customer requests and tickets', supportchat: 'Live chat with customers', legalchat: 'Live chat for legal questions', explore: 'Housing updates and content posts', listings: 'Add, edit and publish listings', partners: 'Partner companies and agents', signups: 'New sign-ups and KYC documents', quickfix: 'Repair and quick fix requests', records: 'Stays, event bookings and signed agreements', inspections: 'Inspection and booking schedule', transactions: 'Payments activity', teamchat: 'Chat with your team', legalreview: 'Review listings and documents', members: 'Members and upgrades', users: 'Everyone on the platform', landlords: 'Managed landlords and properties', finance: 'Payouts, fees and revenue', staff: 'Add staff and set roles' };
-  const VIEW_ICON = { records: '<path d="M8 3h8l4 4v14a1 1 0 01-1 1H5a1 1 0 01-1-1V4a1 1 0 011-1h3zM8 12h8M8 16h8M8 8h4"/>', support: '<path d="M3 12a9 9 0 0118 0v5a2 2 0 01-2 2h-2v-6h4M3 12v5a2 2 0 002 2h2v-6H3"/>', supportchat: '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/>', legalchat: '<path d="M12 3v18M5 7h14M5 7l-3 7a3 3 0 006 0L5 7zm14 0l-3 7a3 3 0 006 0l-3-7zM8 21h8"/>', explore: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5 5-2z"/>', listings: '<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9z"/>', partners: '<path d="M16 11a3 3 0 100-6 3 3 0 000 6zM8 11a3 3 0 100-6 3 3 0 000 6zM2 20a6 6 0 0112 0M10 20a6 6 0 0112 0"/>', signups: '<path d="M15 19a6 6 0 00-12 0M9 11a4 4 0 100-8 4 4 0 000 8zM19 8v6M16 11h6"/>', quickfix: '<path d="M14.7 6.3a4 4 0 005 5L21 13l-8 8-4-4 8-8-2.3-2.3zM3 21l4-4"/>', inspections: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/>', transactions: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', teamchat: '<path d="M17 8h2a2 2 0 012 2v8l-4-3h-6a2 2 0 01-2-2v-1M15 4H5a2 2 0 00-2 2v8l4-3h8a2 2 0 002-2V6a2 2 0 00-2-2z"/>', legalreview: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM9 12l2 2 4-4"/>', members: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z"/>', users: '<path d="M17 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M10 10a4 4 0 100-8 4 4 0 000 8zM21 20v-2a4 4 0 00-3-3.9M16 2.1a4 4 0 010 7.8"/>', landlords: '<path d="M4 21V5a1 1 0 011-1h9a1 1 0 011 1v16M15 9h4a1 1 0 011 1v11M3 21h18M8 8h3M8 12h3M8 16h3"/>', finance: '<rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/>', staff: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><circle cx="12" cy="10" r="2"/><path d="M8.5 16a3.5 3.5 0 017 0"/>' };
+  const VIEW_LABELS = { support: 'Support Dashboard', supportchat: 'Support Chat', legalchat: 'Legal Chat', explore: 'Explore Content', records: 'Bookings & Agreements', removals: 'Listing Removals', listings: 'Listings', partners: 'Partners', signups: 'Sign-Ups', quickfix: 'Quick Fix Requests', inspections: 'Inspection Logs', transactions: 'Transactions', teamchat: 'Team Chat', legalreview: 'Legal Review', members: 'Members & Upgrades', users: 'All Users', landlords: 'Managed Landlords', finance: 'Finance', staff: 'Staff Access' };
+  const VIEW_DESC = { support: 'Customer requests and tickets', supportchat: 'Live chat with customers', legalchat: 'Live chat for legal questions', explore: 'Housing updates and content posts', listings: 'Add, edit and publish listings', partners: 'Partner companies and agents', signups: 'New sign-ups and KYC documents', quickfix: 'Repair and quick fix requests', records: 'Stays, event bookings and signed agreements', removals: 'Deleted listings and removal requests', inspections: 'Inspection and booking schedule', transactions: 'Payments activity', teamchat: 'Chat with your team', legalreview: 'Review listings and documents', members: 'Members and upgrades', users: 'Everyone on the platform', landlords: 'Managed landlords and properties', finance: 'Payouts, fees and revenue', staff: 'Add staff and set roles' };
+  const VIEW_ICON = { removals: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/>', records: '<path d="M8 3h8l4 4v14a1 1 0 01-1 1H5a1 1 0 01-1-1V4a1 1 0 011-1h3zM8 12h8M8 16h8M8 8h4"/>', support: '<path d="M3 12a9 9 0 0118 0v5a2 2 0 01-2 2h-2v-6h4M3 12v5a2 2 0 002 2h2v-6H3"/>', supportchat: '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/>', legalchat: '<path d="M12 3v18M5 7h14M5 7l-3 7a3 3 0 006 0L5 7zm14 0l-3 7a3 3 0 006 0l-3-7zM8 21h8"/>', explore: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5 5-2z"/>', listings: '<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9z"/>', partners: '<path d="M16 11a3 3 0 100-6 3 3 0 000 6zM8 11a3 3 0 100-6 3 3 0 000 6zM2 20a6 6 0 0112 0M10 20a6 6 0 0112 0"/>', signups: '<path d="M15 19a6 6 0 00-12 0M9 11a4 4 0 100-8 4 4 0 000 8zM19 8v6M16 11h6"/>', quickfix: '<path d="M14.7 6.3a4 4 0 005 5L21 13l-8 8-4-4 8-8-2.3-2.3zM3 21l4-4"/>', inspections: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/>', transactions: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', teamchat: '<path d="M17 8h2a2 2 0 012 2v8l-4-3h-6a2 2 0 01-2-2v-1M15 4H5a2 2 0 00-2 2v8l4-3h8a2 2 0 002-2V6a2 2 0 00-2-2z"/>', legalreview: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM9 12l2 2 4-4"/>', members: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z"/>', users: '<path d="M17 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M10 10a4 4 0 100-8 4 4 0 000 8zM21 20v-2a4 4 0 00-3-3.9M16 2.1a4 4 0 010 7.8"/>', landlords: '<path d="M4 21V5a1 1 0 011-1h9a1 1 0 011 1v16M15 9h4a1 1 0 011 1v11M3 21h18M8 8h3M8 12h3M8 16h3"/>', finance: '<rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/>', staff: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><circle cx="12" cy="10" r="2"/><path d="M8.5 16a3.5 3.5 0 017 0"/>' };
   const icoSvg = (v) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${VIEW_ICON[v] || '<circle cx="12" cy="12" r="9"/>'}</svg>`;
   const viewLabel = (v) => (currentStaffRole === 'developer' && v === 'finance') ? 'Transactions' : (VIEW_LABELS[v] || v);
   let currentStaffRole = null;
@@ -1329,6 +1342,7 @@
     if (view === 'explore') loadExplore();
     if (view === 'quickfix') loadQuickFixRequests();
     if (view === 'records') loadRecords();
+    if (view === 'removals') loadRemovals();
     if (view === 'inspections') loadInspections();
     if (view === 'finance') { applyFinanceRoleUi(); loadFinance(); }
     if (view === 'transactions') loadDevTransactions();
@@ -2863,6 +2877,45 @@ ${s.agreementSignedUrl ? `<a href="${s.agreementSignedUrl}" target="_blank" rel=
         + '<div class="mt-1 text-xs text-slate-400 space-y-0.5">' + lines.filter(Boolean).map(l => '<div>' + escHtml(l) + '</div>').join('') + '</div><div class="mt-2 text-[11px] text-slate-500">Updated ' + escHtml(when) + '</div></div>';
     }).join('');
   }
+  // ---- Listing removals ----
+  let rmRows = [], rmTab = 'pending';
+  const RM_TABS = [['pending', 'Waiting for you'], ['deleted', 'Deleted by host'], ['request', 'All requests']];
+  async function loadRemovals() {
+    const el = document.getElementById('rmList'); el.innerHTML = '<p class="text-sm text-slate-500">Loading…</p>';
+    const r = await sb.rpc('admin_removals_list', { p_limit: 300 });
+    if (r.error) { el.innerHTML = '<p class="text-sm text-red-400">Could not load: ' + escHtml(r.error.message) + ' (run 59_listing_removals.sql)</p>'; return; }
+    rmRows = r.data || []; renderRemovals();
+  }
+  function renderRemovals() {
+    const pendingN = rmRows.filter(x => x.status === 'pending').length;
+    document.getElementById('rmTabs').innerHTML = RM_TABS.map(t => `<button type="button" class="chip" data-rm-tab="${t[0]}" style="${t[0] === rmTab ? 'border-color:#8B5CF6;color:#fff;' : ''}">${t[1]}${t[0] === 'pending' && pendingN ? ' (' + pendingN + ')' : ''}</button>`).join('');
+    const rows = rmRows.filter(x => rmTab === 'pending' ? x.status === 'pending' : rmTab === 'deleted' ? (x.kind === 'deleted' || x.kind === 'withdrawn') : x.kind === 'request');
+    const el = document.getElementById('rmList');
+    if (!rows.length) { el.innerHTML = '<p class="text-sm text-slate-500">Nothing here.</p>'; return; }
+    el.innerHTML = rows.map(x => {
+      const when = x.created_at ? new Date(x.created_at).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+      const tag = x.kind === 'request' ? (x.status === 'pending' ? 'Removal requested' : x.status === 'approved' ? 'Removal approved' : 'Removal declined') : x.kind === 'withdrawn' ? 'Withdrawn by host (was not live)' : 'Deleted by host';
+      const tone = x.status === 'pending' ? 'border-color:#F59E0B;color:#FBBF24;' : x.status === 'declined' ? 'border-color:#EF4444;color:#F87171;' : 'border-color:#475569;color:#CBD5E1;';
+      const actions = x.status === 'pending' ? '<div class="mt-3 flex gap-2"><button type="button" class="btn-primary" data-rm-ok="' + x.id + '">Approve removal</button><button type="button" class="btn-secondary" data-rm-no="' + x.id + '">Decline</button></div>' : '';
+      return '<div class="rounded-xl border border-slate-800 bg-slate-900 p-4"><div class="flex items-start justify-between gap-2"><div class="font-display font-semibold text-white">' + escHtml(x.title || 'Listing') + '</div><span class="text-[10px] px-1.5 py-0.5 rounded border" style="' + tone + '">' + tag + '</span></div>'
+        + '<div class="mt-1 text-xs text-slate-400 space-y-0.5"><div>' + escHtml([x.location, x.price].filter(Boolean).join(' · ')) + '</div><div>Host: ' + escHtml(x.host_name || 'Unknown') + (x.host_role ? ' (' + escHtml(x.host_role) + ')' : '') + '</div>'
+        + (x.reason ? '<div>Why it is locked: ' + escHtml(x.reason) + '</div>' : '') + (x.admin_note ? '<div>Note: ' + escHtml(x.admin_note) + '</div>' : '') + '</div>'
+        + '<div class="mt-2 text-[11px] text-slate-500">' + escHtml(when) + '</div>' + actions + '</div>';
+    }).join('');
+  }
+  document.getElementById('rmTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-rm-tab]'); if (b) { rmTab = b.dataset.rmTab; renderRemovals(); } });
+  document.getElementById('rmRefreshBtn').addEventListener('click', loadRemovals);
+  document.getElementById('rmList').addEventListener('click', async (e) => {
+    const ok = e.target.closest('[data-rm-ok]'), no = e.target.closest('[data-rm-no]'); if (!ok && !no) return;
+    const id = (ok || no).dataset.rmOk || (ok || no).dataset.rmNo, row = rmRows.find(x => x.id === id); if (!row) return;
+    let note = null;
+    if (ok) { if (!confirm('Remove "' + (row.title || 'this listing') + '" from the app and website? The host will be told it was approved.')) return; }
+    else { note = prompt('Why are you declining? The host will see this.'); if (note === null) return; if (!note.trim()) return showToast('Add a reason for the host.', true); }
+    const r = await sb.rpc('admin_decide_removal', { p_id: id, p_approve: !!ok, p_note: note });
+    if (r.error) return showToast(r.error.message, true);
+    showToast(ok ? 'Removed. The listing is off the app and website.' : 'Declined. The host has been told why.'); loadRemovals();
+  });
+
   document.getElementById('recTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-rec-kind]'); if (b) loadRecords(b.dataset.recKind); });
   document.getElementById('recRefreshBtn').addEventListener('click', () => loadRecords());
   document.getElementById('recSearch').addEventListener('input', renderRecords);
