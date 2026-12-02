@@ -1299,12 +1299,24 @@
     document.getElementById('homeBtn').classList.toggle('hidden', isHome);
   }
 
+  // Red numbers on home cards: listings hosts deleted lately, and removal requests waiting for a decision.
+  let homeBadges = {};
+  async function refreshHomeBadges() {
+    try {
+      if (!(ROLE_VIEWS[currentStaffRole] || []).includes('removals')) return;
+      const r = await sb.rpc('admin_removals_list', { p_limit: 200 });
+      if (r.error) return;
+      const since = Date.now() - 48 * 3600 * 1000;
+      const n = (r.data || []).filter(x => x.status === 'pending' || (x.status === 'done' && new Date(x.created_at).getTime() > since)).length;
+      homeBadges.removals = n; if (currentView === 'home') renderHome();
+    } catch (e) {}
+  }
   function renderHome() {
     const views = ROLE_VIEWS[currentStaffRole] || [];
     const q = (document.getElementById('homeSearch').value || '').trim().toLowerCase();
     const list = views.filter(v => !q || (viewLabel(v) + ' ' + (VIEW_DESC[v] || '')).toLowerCase().includes(q));
     document.getElementById('homeGrid').innerHTML = list.length ? list.map(v =>
-      `<button type="button" class="home-card" data-nav="${v}"><span class="hc-ico">${icoSvg(v)}</span><span class="hc-t">${viewLabel(v)}</span><span class="hc-d">${VIEW_DESC[v] || ''}</span></button>`
+      `<button type="button" class="home-card" data-nav="${v}" style="position:relative">${(homeBadges[v] ? '<span style="position:absolute;top:10px;right:10px;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:#EF4444;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">' + homeBadges[v] + '</span>' : '')}<span class="hc-ico">${icoSvg(v)}</span><span class="hc-t">${viewLabel(v)}</span><span class="hc-d">${VIEW_DESC[v] || ''}</span></button>`
     ).join('') : '<p class="text-sm text-slate-500 col-span-full">No screen matches that search.</p>';
     const nm = (currentStaffName || '').split(/[ @]/)[0];
     document.getElementById('homeHello').textContent = nm ? `Welcome, ${nm}` : 'Welcome';
@@ -1327,7 +1339,7 @@
       el.classList.toggle('hidden', el.dataset.view !== view);
     });
     renderRoleTabs();
-    if (view === 'home') renderHome();
+    if (view === 'home') { renderHome(); refreshHomeBadges(); }
     window.scrollTo(0, 0);
     if (view === 'listings') { loadExistingListings(); refreshLandlordOptions(); }
     if (view === 'landlords') loadManagedLandlords();
@@ -3880,7 +3892,8 @@ ${s.agreementSignedUrl ? `<a href="${s.agreementSignedUrl}" target="_blank" rel=
   function lrMediaForDoc(r) {
     const hit = r && r.listing_ref ? lrPending.find(x => x.listing && x.listing.prototype_ref === r.listing_ref) : null;
     if (hit) return lrMediaHtml(hit.listing);
-    return r && r.status === 'pending' ? '<p class="text-xs text-amber-300 mt-2">No photos or video came with this submission. Ask the host to submit the listing again from the latest app.</p>' : '';
+    const pe = ((lrMetaOf(r) || {}).photo_errors) || [];
+    return r && r.status === 'pending' ? '<p class="text-xs text-amber-300 mt-2">No photos or video came with this submission.' + (pe.length ? ' Why: ' + escHtml(pe.join('; ')) + '.' : ' Ask the host to submit the listing again from the latest app.') + '</p>' : '';
   }
   function lrReviewForListing(l) {
     if (!l) return null;
