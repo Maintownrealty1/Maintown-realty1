@@ -1306,7 +1306,8 @@
       if (!(ROLE_VIEWS[currentStaffRole] || []).includes('removals')) return;
       const r = await sb.rpc('admin_removals_list', { p_limit: 200 });
       if (r.error) return;
-      const since = Date.now() - 48 * 3600 * 1000;
+      let seen = 0; try { seen = Number(localStorage.getItem('mt_removals_seen') || 0); } catch (e) {}
+      const since = Math.max(seen, Date.now() - 48 * 3600 * 1000);
       const n = (r.data || []).filter(x => x.status === 'pending' || (x.status === 'done' && new Date(x.created_at).getTime() > since)).length;
       homeBadges.removals = n; if (currentView === 'home') renderHome();
     } catch (e) {}
@@ -1335,6 +1336,7 @@
 
   function switchView(view) {
     currentView = view;
+    if (view === 'removals') { try { localStorage.setItem('mt_removals_seen', String(Date.now())); } catch (e) {} homeBadges.removals = 0; }
     document.querySelectorAll('main [data-view]').forEach(el => {
       el.classList.toggle('hidden', el.dataset.view !== view);
     });
